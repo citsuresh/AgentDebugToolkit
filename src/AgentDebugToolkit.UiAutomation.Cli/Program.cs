@@ -232,7 +232,8 @@ static bool IsBooleanFlag(string name) => name.Equals("screenshot", StringCompar
     || name.Equals("clear", StringComparison.OrdinalIgnoreCase)
     || name.Equals("all", StringComparison.OrdinalIgnoreCase)
     || name.Equals("includeUntitled", StringComparison.OrdinalIgnoreCase)
-    || name.Equals("allowOutsideWindow", StringComparison.OrdinalIgnoreCase);
+    || name.Equals("allowOutsideWindow", StringComparison.OrdinalIgnoreCase)
+    || name.Equals("background", StringComparison.OrdinalIgnoreCase);
 
 } // end Run
 
@@ -796,6 +797,18 @@ internal static class Verbs
         }
 
         var hasCoordinates = opts.ContainsKey("x") || opts.ContainsKey("y");
+        // A mistyped value must not fall back to the foreground path.
+        var background = false;
+        if (opts.TryGetValue("background", out var backgroundText) && !bool.TryParse(backgroundText, out background))
+        {
+            JsonOutput.WriteError("invalid-argument", "--background must be true or false.");
+            return 1;
+        }
+        if (background && hasCoordinates)
+        {
+            JsonOutput.WriteError("invalid-argument", "--background needs a selector; it cannot click coordinates.");
+            return 1;
+        }
         var (windowHwnd, errorCode, error) = ResolveWindowHwnd(opts);
         if (errorCode is not null)
         {
@@ -841,6 +854,24 @@ internal static class Verbs
         {
             JsonOutput.WriteError(elementErrorCode!, elementError!, elementErrorDetails);
             return 1;
+        }
+
+        if (background)
+        {
+            var action = BackgroundClick.ResolveAction(element, out var backgroundMethod);
+            if (action is null)
+            {
+                JsonOutput.WriteError("background-unsupported",
+                    "The element offers no Invoke, Toggle or SelectionItem pattern. Nothing was done.");
+                return 1;
+            }
+
+            // Read before acting: the click can remove the element.
+            var found = UiaHelper.ToElementInfo(element, includeChildren: false, maxDepth: 0);
+            var targetPid = NativeMethods.GetProcessId(windowHwnd);
+            var (focusTaken, focusRestored) = BackgroundClick.Run(action, targetPid);
+            JsonOutput.WriteSuccess(new { method = backgroundMethod, background = true, focusTaken, focusRestored, elementFound = found });
+            return 0;
         }
 
         if (!EnsureElementForeground(element, windowHwnd, out var activationHwnd))

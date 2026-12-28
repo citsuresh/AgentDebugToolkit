@@ -252,6 +252,12 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
+    public static int GetProcessId(IntPtr hWnd)
+    {
+        GetWindowThreadProcessId(hWnd, out var pid);
+        return (int)pid;
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowTextLength(IntPtr hWnd);
 

@@ -987,11 +987,65 @@ internal static class UiaHelper
         string? nameContains, ControlType? controlType, out int matchCount, DepthLimitStats? depthStats = null,
         bool includeState = false)
     {
-        var info = ToElementInfo(el, includeChildren, maxDepth, 0, depthStats, includeState);
-        matchCount = nameContains is null && controlType is null
-            ? 0
-            : PruneElementInfo(info, nameContains, controlType);
+        if (nameContains is null && controlType is null)
+        {
+            matchCount = 0;
+            return ToElementInfo(el, includeChildren, maxDepth, 0, depthStats, includeState);
+        }
+
+        // Filtered search: walk with only the two properties the filter needs, prune, then read
+        // the full details of the retained nodes. Reading everything on every node is the slow part
+        // (about 15 ms per node on a large Chromium window against about 2 ms for name and type).
+        var elements = new Dictionary<ElementInfo, AutomationElement>(ReferenceEqualityComparer.Instance);
+        var light = ReadLightTree(el, includeChildren, maxDepth, 0, depthStats, elements);
+        matchCount = PruneElementInfo(light, nameContains, controlType);
+        return Hydrate(light, elements, includeState);
+    }
+
+    private static ElementInfo ReadLightTree(AutomationElement el, bool includeChildren, int maxDepth, int depth,
+        DepthLimitStats? depthStats, Dictionary<ElementInfo, AutomationElement> elements)
+    {
+        var info = new ElementInfo
+        {
+            Name = el.Current.Name ?? string.Empty,
+            ControlType = el.Current.ControlType?.ProgrammaticName ?? string.Empty,
+        };
+        elements[info] = el;
+
+        if (includeChildren && depth < maxDepth)
+        {
+            AutomationElementCollection children;
+            try
+            {
+                children = el.FindAll(TreeScope.Children, Condition.TrueCondition);
+            }
+            catch
+            {
+                return info;
+            }
+
+            foreach (AutomationElement child in children)
+            {
+                info.Children.Add(ReadLightTree(child, includeChildren, maxDepth, depth + 1, depthStats, elements));
+            }
+        }
+        else if (includeChildren && depthStats is not null)
+        {
+            ProbeBeyondDepth(el, depthStats);
+        }
+
         return info;
+    }
+
+    private static ElementInfo Hydrate(ElementInfo light, Dictionary<ElementInfo, AutomationElement> elements,
+        bool includeState)
+    {
+        var full = ReadElementInfo(elements[light], includeState);
+        foreach (var child in light.Children)
+        {
+            full.Children.Add(Hydrate(child, elements, includeState));
+        }
+        return full;
     }
 
     internal static int PruneElementInfo(ElementInfo info, string? nameContains, ControlType? controlType,

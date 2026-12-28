@@ -31,7 +31,8 @@ Success fields (camelCase, identity `contractVersion:1`):
   checkout, installer marker, file timestamp, provider, or another executable. Common IDs are
   `toolkit.info.v1` and `toolkit.package-verification.sha256.v1`. UI IDs include
   `ui.get-state.v1`, `ui.set-toggle-state.v1`, `ui.activate.restore.v1`,
-  `ui.lookup-diagnostics.v1`, `ui.click.coordinates.v1`, `ui.send-keys.window.v1`.
+  `ui.lookup-diagnostics.v1`, `ui.click.coordinates.v1`, `ui.click.background.v1`,
+  `ui.send-keys.window.v1`.
   VS IDs include `vs.get-callstack.v1`, `vs.get-exception-info.v1`,
   `vs.evaluate.side-effect-opt-in.v1`; console has `console.sessions.v1`; server has
   `mcp.toolkit-info.v1` and `mcp.tool-groups.v1`. These do not grant mutation permissions.
@@ -663,6 +664,16 @@ Resolves the element via selector (scoped to `--scopeHwnd` if given, else `--hwn
   helper). An invalid or unresolvable `--scopeHwnd` fails with `invalid-argument` /
   `element-not-found` respectively, before the `--strategy`/`--value` selector is even attempted.
 - Selector success: `{ "success": true, "method": "pattern" | "synthetic-click", "elementFound": ElementInfo }`.
+- Optional `--background true` (selector form only; capability `ui.click.background.v1`): acts only
+  through `InvokePattern`, `TogglePattern` or `SelectionItemPattern` and never activates the target
+  or sends synthetic input. An element with none of these returns `background-unsupported` and
+  nothing is done. Success adds `"background": true`, `focusTaken` and `focusRestored` (omitted
+  unless focus was taken), with `method` `pattern` or `selection-pattern`. Targets often take the
+  foreground by themselves (small WPF and WinForms test apps did on every successful click); the
+  previous window is then handed back if Windows allows it, which is not guaranteed, and keys typed
+  during that moment can reach the target. Success does not prove the effect: verify it.
+  A build without this capability silently ignores the flag and takes the foreground, so check the
+  capability first.
 - Coordinate success: `{ "success": true, "method": "synthetic-click", "x": 123, "y": 456 }`.
   Coordinates use the absolute physical-pixel screen frame and bypass selector resolution and UIA
   click patterns.
