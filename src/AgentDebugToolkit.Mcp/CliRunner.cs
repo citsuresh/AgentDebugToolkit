@@ -271,7 +271,7 @@ public sealed class CliRunner
         JsonElement parsed;
         try
         {
-            using var doc = JsonDocument.Parse(rawOutput);
+            using var doc = JsonDocument.Parse(rawOutput, new JsonDocumentOptions { MaxDepth = 1000 });
             parsed = doc.RootElement.Clone();
         }
         catch (JsonException ex)

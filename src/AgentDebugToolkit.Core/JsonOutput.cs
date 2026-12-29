@@ -10,8 +10,13 @@ namespace AgentDebugToolkit.Core;
 /// </summary>
 public static class JsonOutput
 {
+    // A UI tree costs two JSON levels per control level, so the default limit of 64 fails
+    // at about 30 levels, which Chromium and Electron windows can reach.
+    internal const int MaxJsonDepth = 1000;
+
     public static readonly JsonSerializerOptions Options = new()
     {
+        MaxDepth = MaxJsonDepth,
         WriteIndented = false,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() }
@@ -46,6 +51,7 @@ public static class JsonOutput
 
     private static readonly JsonSerializerOptions PreserveNullOptions = new()
     {
+        MaxDepth = MaxJsonDepth,
         WriteIndented = false,
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
         Converters = { new JsonStringEnumConverter() }

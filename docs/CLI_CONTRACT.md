@@ -364,6 +364,7 @@ screenshot.
   omits the CLI-only `--screenshot` option and is read-only.
 - `--maxDepth` defaults to `8`; the root is depth `0`. Filtering uses the same depth limit,
   without extending the traversal or resetting depth at each match.
+  Deep trees are written in full (JSON nesting up to 1000 levels, about two per control level).
 - `--nameContains`: case-insensitive substring match on a node's Name.
 - `--controlType`: recognized short UIA control type name, such as `Button` or `Edit`
   (case-insensitive). Unknown names fail with `invalid-argument`.
